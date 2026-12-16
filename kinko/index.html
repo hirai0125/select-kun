@@ -59,6 +59,16 @@ ol{margin:6px 0 0;padding-left:20px;font-size:13px}
       <button class="btn" id="bReload">↻ 状態を更新</button>
     </div>
     <p class="s" id="stSub"></p>
+    <div id="diag" style="display:none">
+      <div class="acts"><button class="btn" id="bDiag">🔍 ブラウザで確認</button></div>
+      <p class="s" style="margin-top:6px">押すと別のタブでGoogle側を直接開きます。表示された内容で次のように判断してください。</p>
+      <ol>
+        <li><b>{"ok":true}</b> と出る → Google側は正常です。拡張機能（広告ブロックなど）やセキュリティソフトが通信を止めています。拡張機能をオフにするか、別のブラウザ（EdgeやChrome）で試してください</li>
+        <li><b>{"ok":false,"error":"合言葉が違います"}</b> → 金庫の合言葉と、スクリプトの KEY が違います</li>
+        <li><b>Googleのログイン画面・「アクセス権が必要」</b> → デプロイの「アクセスできるユーザー」が「全員」になっていません。「デプロイ → デプロイを管理 → ✏編集」で「全員」に直し、「バージョン：新バージョン」でデプロイ</li>
+        <li><b>「スクリプト関数が見つかりません」などのエラー</b> → 貼り付けたスクリプトが保存されていないか、古い版のままです。保存して「新バージョン」でデプロイし直してください</li>
+      </ol>
+    </div>
   </section>
 
   <section>
@@ -250,7 +260,9 @@ const meaningful=id=>id!=='kinko'&&id!=='other';
 
 async function refresh(){
   local=await collect();
-  if(on()){try{remote=(await api('index',{},'GET')).index||{};}catch(e){remote={};setStatus('ng','⚠ 金庫に接続できません（'+e.message+'）');render();return false;}}
+  if(on()){try{remote=(await api('index',{},'GET')).index||{};$('#diag').style.display='none';}catch(e){remote={};render();setStatus('ng','⚠ 金庫に接続できません（'+e.message+'）',
+    /fetch|network/i.test(e.message)?'Google側の公開設定か、パソコンの拡張機能・セキュリティソフトが原因のことが多いです。下の「ブラウザで確認」で原因が分かります。':'');
+    $('#diag').style.display='';return false;}}
   render();return true;
 }
 function setStatus(c,t,sub){$('#st').className='status '+c;$('#st').textContent=t;$('#stSub').textContent=sub||'';}
@@ -318,6 +330,7 @@ async function restoreFromKinko(ids){
 
 /* ===== 画面のボタン ===== */
 $('#bSave').onclick=()=>backup(true);
+$('#bDiag').onclick=()=>window.open(cfg.url+'?'+new URLSearchParams({action:'ping',key:cfg.key}),'_blank');
 $('#bReload').onclick=async()=>{await refresh();toast('更新しました');};
 $('#bRestoreAll').onclick=()=>restoreFromKinko(lostIds());
 $('#sUrl').value=cfg.url||'';$('#sKey').value=cfg.key||'';
