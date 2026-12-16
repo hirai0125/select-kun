@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8a5a00">
+<title>アプリ金庫</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f7f4ec;--ink:#24211c;--sub:#6e675c;--line:#e4ddcc;--main:#8a5a00;--ok:#2b8a3e;--ng:#c92a2a;--warn:#e67700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.55}
+header{background:var(--main);color:#fff;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:12px;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:12px;padding-bottom:40px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+h2{margin:0 0 6px;font-size:16px}
+p.s{margin:4px 0 8px;font-size:13px;color:var(--sub)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 12px;font-size:15px;cursor:pointer;color:inherit;font-family:inherit}
+.btn.main{background:var(--main);border-color:var(--main);color:#fff}
+.btn.sm{padding:5px 9px;font-size:13px}
+.btn.ng{color:var(--ng);border-color:#f1b0b0}
+.btn:disabled{opacity:.45}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+input.w{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:15px}
+label.l{display:block;font-size:13px;color:var(--sub);font-weight:bold;margin:8px 0 3px}
+.status{font-size:15px;font-weight:bold;padding:10px 12px;border-radius:10px;background:#f1efe8}
+.status.ok{background:#e6f6ea;color:var(--ok)}.status.ng{background:#fdecec;color:var(--ng)}.status.warn{background:#fff3df;color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--sub);font-weight:normal;font-size:12px}
+td.n{text-align:right;white-space:nowrap}
+.tag{font-size:11px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.tag.ok{background:#e6f6ea;color:var(--ok)}.tag.warn{background:#fff3df;color:var(--warn)}.tag.ng{background:#fdecec;color:var(--ng)}.tag.no{background:#eee;color:#777}
+ol{margin:6px 0 0;padding-left:20px;font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:92%;z-index:9}
+.toast.on{opacity:.93}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔐 アプリ金庫</h1>
+  <p>hirai0125 のアプリ全部のデータを、まとめてGoogleドライブに保管・復元します</p>
+</header>
+<main>
+  <section>
+    <div class="status" id="st">確認中…</div>
+    <div class="acts">
+      <button class="btn main" id="bSave">🔐 今すぐ金庫に保管</button>
+      <button class="btn" id="bReload">↻ 状態を更新</button>
+    </div>
+    <p class="s" id="stSub"></p>
+  </section>
+
+  <section>
+    <h2>アプリごとの状態</h2>
+    <p class="s">「この端末」がスマホ（またはPC）に今あるデータ、「金庫」がGoogleドライブに保管してあるデータの件数です。</p>
+    <table><thead><tr><th>アプリ</th><th class="n">この端末</th><th class="n">金庫</th><th>状態</th><th></th></tr></thead><tbody id="tb"></tbody></table>
+    <div class="acts"><button class="btn" id="bRestoreAll">⤵ 消えているアプリをまとめて復元</button></div>
+  </section>
+
+  <section>
+    <h2>⚙ 金庫の設定（Googleスプレッドシート）</h2>
+    <label class="l">ウェブアプリのURL（…/exec）</label>
+    <input class="w" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    <label class="l">合言葉</label>
+    <input class="w" id="sKey">
+    <div class="acts">
+      <button class="btn main" id="sSave">保存して接続</button>
+      <button class="btn" id="sLink">🔗 復元用リンクを作る</button>
+      <button class="btn sm" id="sScript">📋 Google側に貼るスクリプト</button>
+    </div>
+    <ol>
+      <li>PCで新しいGoogleスプレッドシートを作る（名前は「アプリ金庫」など）</li>
+      <li>「拡張機能 → Apps Script」を開き、中身を全部消して「Google側に貼るスクリプト」を貼り付ける</li>
+      <li>8行目の <b>KEY</b> の「ここに合言葉」を自分の合言葉に変えて保存</li>
+      <li>「デプロイ → 新しいデプロイ」→ 種類「ウェブアプリ」、実行するユーザー「自分」、アクセスできるユーザー「全員」→ デプロイ（初回は承認画面で許可）</li>
+      <li>表示されたURLと合言葉を上に入れて「保存して接続」</li>
+      <li>「🔗 復元用リンクを作る」で出たリンクを、LINEの自分宛てやメモに保存（金庫の設定ごと消えた時に、開くだけで戻せます。合言葉入りなので人には送らない）</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>📁 ファイルでも保管</h2>
+    <p class="s">Googleを使わずに、全アプリのデータを1つのファイルに保存・読み込みもできます。</p>
+    <div class="acts">
+      <button class="btn" id="fSave">💾 ファイルに保存</button>
+      <button class="btn" id="fLoad">📂 ファイルから復元</button>
+      <input type="file" id="fFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section>
+    <h2>💡 データを消さないために</h2>
+    <ol>
+      <li>hirai0125 のアプリは、スマホの中では全部が1つのサイト扱いで、データの置き場所も共通です</li>
+      <li>どれか1つのアプリをアンインストールする時に「データも削除」にチェックすると、<b>全アプリのデータが消えます</b>。チェックを外してください</li>
+      <li>Chromeの「閲覧履歴データの削除」で「Cookieとサイトデータ」にチェックすると、全アプリのデータが消えます</li>
+      <li>この金庫は開くたびに自動で保管します。週1回くらい開いておくと安心です</li>
+    </ol>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('on'),2600);}
+
+/* ===== アプリの見分け方（保存名 → アプリ） ===== */
+const APPS=[
+  {id:'select-kun',label:'セレクト君',ls:[/^select-kun/],idb:['osusume-cho']},
+  {id:'madai-kun',label:'まだい君（釣果ノート）',ls:[/^kaijou-tsuribori/],idb:['tsuribori-photos']},
+  {id:'tsurilog-kun',label:'釣りログ君',ls:[/^tsuribori-note-share/],idb:['tsuribori-note-share-photos']},
+  {id:'tsuri-dougubako',label:'釣り道具箱くん',ls:[/^tsuriDouguBako/,/^saoView2$/,/^tsuriHidePrice$/],idb:['tsuriDouguPhotos']},
+  {id:'reel-knot-note',label:'リールと結び方ノート',ls:[/^reel-note/],idb:['reel-knot-note']},
+  {id:'senshakun',label:'洗車くん',ls:[/^senshakun/],idb:['senshakun']},
+  {id:'kanewo-kun',label:'金ヲくん',ls:[/^kanewo/],idb:[]},
+  {id:'inumoarukeba',label:'犬も歩けば君',ls:[/^inumoarukeba/],idb:[]},
+  {id:'omeishi-kun',label:'お名刺くん',ls:[/^meishi-kun/],idb:[]},
+  {id:'tennoki-kun',label:'点の記くん',ls:[/^kjs_/],idb:['kijunten-sagashi']},
+  {id:'imadoko',label:'今どこ君',ls:[/^(bm|guideSeen|lastZone|pinCol|pins)$/],idb:['fieldmap']},
+  {id:'did-judge',label:'DID判事くん',ls:[/^(airFetched|didBase|didPlans)/],idb:[]},
+  {id:'katsudanso',label:'活断層くん',ls:[/^faultmap/],idb:[]},
+  {id:'kujira-kun',label:'クジら君',ls:[/^kuji/],idb:[]},
+  {id:'nyusatsu',label:'入札チェック',ls:[/^nyusatsu/],idb:[]},
+  {id:'otsuka-navi',label:'大塚ナビ',ls:[/^otsuka/],idb:[]},
+  {id:'sim2kml',label:'SIMA→KML変換',ls:[/^(simkml|shared\.sim)/],idb:[]},
+  {id:'torisetsu',label:'取説くん（TS15・Drogger・A7）',ls:[/^(ts15|drogger|s84):/],idb:[]},
+  {id:'kinko',label:'アプリ金庫（設定）',ls:[/^app-kinko/],idb:[]},
+];
+const OTHER={id:'other',label:'その他',ls:[],idb:[]};
+const appOfKey=k=>APPS.find(a=>a.ls.some(r=>r.test(k)))||OTHER;
+const appOfDb=n=>APPS.find(a=>a.idb.includes(n))||OTHER;
+const appById=id=>APPS.find(a=>a.id===id)||OTHER;
+
+/* ===== 値の変換（写真などのBlobも文字にする） ===== */
+const b64ab=buf=>{let s='',u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+const ab64=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
+async function enc(v){
+  if(v===null||typeof v!=='object')return v;
+  if(v instanceof Blob)return {__t:'blob',type:v.type,d:b64ab(await v.arrayBuffer()),name:v.name};
+  if(v instanceof Date)return {__t:'date',d:v.getTime()};
+  if(v instanceof ArrayBuffer)return {__t:'ab',d:b64ab(v)};
+  if(ArrayBuffer.isView(v))return {__t:'ta',k:v.constructor.name,d:b64ab(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))};
+  if(Array.isArray(v)){const o=[];for(const x of v)o.push(await enc(x));return o;}
+  const o={};for(const k of Object.keys(v))o[k]=await enc(v[k]);
+  if(o.__t!==undefined)return {__t:'obj',d:o};
+  return o;
+}
+function dec(v){
+  if(v===null||typeof v!=='object')return v;
+  if(Array.isArray(v))return v.map(dec);
+  switch(v.__t){
+    case 'blob':{const b=new Blob([ab64(v.d)],{type:v.type});if(v.name){try{return new File([b],v.name,{type:v.type});}catch(_){}}return b;}
+    case 'date':return new Date(v.d);
+    case 'ab':return ab64(v.d);
+    case 'ta':{const C=self[v.k]||Uint8Array;return new C(ab64(v.d));}
+    case 'obj':{const o={};for(const k in v.d)o[k]=dec(v.d[k]);return o;}
+  }
+  const o={};for(const k in v)o[k]=dec(v[k]);return o;
+}
+
+/* ===== この端末のデータを集める ===== */
+const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+function openDb(name,version){return new Promise((res,rej)=>{const r=version?indexedDB.open(name,version):indexedDB.open(name);
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('ほかのアプリが開いています。閉じてからやり直してください'));r.onupgradeneeded=r._up||null;});}
+async function dumpDb(name){
+  const db=await openDb(name);
+  const out={version:db.version,stores:{}};
+  for(const sn of db.objectStoreNames){
+    const t=db.transaction(sn,'readonly'),s=t.objectStore(sn);
+    const keys=await req(s.getAllKeys()),vals=await req(s.getAll());
+    const idx=[];for(const n of s.indexNames){const i=s.index(n);idx.push({name:n,keyPath:i.keyPath,unique:i.unique,multiEntry:i.multiEntry});}
+    const recs=[];for(let i=0;i<keys.length;i++)recs.push([await enc(keys[i]),await enc(vals[i])]);
+    out.stores[sn]={keyPath:s.keyPath,autoIncrement:s.autoIncrement,indexes:idx,records:recs};
+  }
+  db.close();return out;
+}
+async function collect(){
+  const parts={};
+  const P=a=>parts[a.id]=parts[a.id]||{app:a.id,label:a.label,ls:{},idb:{}};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);P(appOfKey(k)).ls[k]=localStorage.getItem(k);}
+  let names=[];
+  if(indexedDB.databases){try{names=(await indexedDB.databases()).map(d=>d.name).filter(Boolean);}catch(_){}}
+  else names=[...new Set(APPS.flatMap(a=>a.idb))];
+  for(const n of names){try{P(appOfDb(n)).idb[n]=await dumpDb(n);}catch(e){console.warn(n,e);}}
+  return parts;
+}
+// 件数＝localStorageのキー数＋IndexedDBの全件数（中身が配列ならその件数も足す）
+function countOf(p){
+  if(!p)return 0;let c=0;
+  for(const k in p.ls){c++;try{const v=JSON.parse(p.ls[k]);if(Array.isArray(v))c+=v.length;else if(v&&typeof v==='object')for(const x in v){if(Array.isArray(v[x]))c+=v[x].length;}}catch(_){}}
+  for(const d in p.idb)for(const s in p.idb[d].stores)c+=p.idb[d].stores[s].records.length;
+  return c;
+}
+
+/* ===== 書き戻す ===== */
+async function restorePart(p){
+  for(const k in p.ls)localStorage.setItem(k,p.ls[k]);
+  for(const name in p.idb){
+    const src=p.idb[name];
+    let db;try{db=await openDb(name);}catch(e){throw e;}
+    const missing=Object.keys(src.stores).filter(s=>!db.objectStoreNames.contains(s));
+    if(missing.length||db.version<src.version){
+      const v=Math.max(db.version+1,src.version);db.close();
+      db=await new Promise((res,rej)=>{const r=indexedDB.open(name,v);
+        r.onupgradeneeded=()=>{const d=r.result;for(const sn of Object.keys(src.stores)){if(d.objectStoreNames.contains(sn))continue;
+          const st=src.stores[sn];const os=d.createObjectStore(sn,st.keyPath!=null?{keyPath:st.keyPath,autoIncrement:st.autoIncrement}:{autoIncrement:st.autoIncrement});
+          for(const ix of st.indexes||[])try{os.createIndex(ix.name,ix.keyPath,{unique:ix.unique,multiEntry:ix.multiEntry});}catch(_){}}};
+        r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('ほかのアプリが開いています。閉じてからやり直してください'));});
+    }
+    for(const sn in src.stores){
+      const st=src.stores[sn];
+      await new Promise((res,rej)=>{const t=db.transaction(sn,'readwrite'),os=t.objectStore(sn);
+        for(const [k,v] of st.records){const key=dec(k),val=dec(v);if(os.keyPath!=null)os.put(val);else os.put(val,key);}
+        t.oncomplete=res;t.onerror=()=>rej(t.error);});
+    }
+    db.close();
+  }
+}
+
+/* ===== 金庫（Google）とのやりとり ===== */
+const CFG='app-kinko-cfg';
+let cfg=(()=>{try{return JSON.parse(localStorage.getItem(CFG))||{};}catch(_){return {};}})();
+const saveCfg=()=>{try{localStorage.setItem(CFG,JSON.stringify(cfg));}catch(_){}};
+const on=()=>!!(cfg.url&&cfg.key);
+async function api(action,payload={},method='POST'){
+  let r;
+  if(method==='GET')r=await fetch(cfg.url+'?'+new URLSearchParams({action,key:cfg.key,...payload}));
+  else r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:cfg.key,...payload})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'error');return j;
+}
+
+let local={},remote={},busy=false;
+// 消えている判定：金庫にデータがあるのに、この端末が空、または半分未満
+const looksLost=(id)=>{const r=remote[id];if(!r||!r.count||id==='kinko'||id==='other')return false;const c=countOf(local[id]);return c===0||c<r.count*0.5;};
+const lostIds=()=>on()?[...new Set([...Object.keys(local),...Object.keys(remote)])].filter(looksLost):[];
+const meaningful=id=>id!=='kinko'&&id!=='other';
+
+async function refresh(){
+  local=await collect();
+  if(on()){try{remote=(await api('index',{},'GET')).index||{};}catch(e){remote={};setStatus('ng','⚠ 金庫に接続できません（'+e.message+'）');render();return false;}}
+  render();return true;
+}
+function setStatus(c,t,sub){$('#st').className='status '+c;$('#st').textContent=t;$('#stSub').textContent=sub||'';}
+function render(){
+  const ids=[...new Set([...Object.keys(local),...Object.keys(remote)])].filter(id=>id!=='kinko')
+    .sort((a,b)=>APPS.indexOf(appById(a))-APPS.indexOf(appById(b)));
+  $('#tb').innerHTML=ids.map(id=>{
+    const a=appById(id),c=countOf(local[id]),r=remote[id];
+    let tag;
+    if(!on())tag='<span class="tag no">未設定</span>';
+    else if(looksLost(id))tag='<span class="tag ng">消えている？</span>';
+    else if(!r)tag='<span class="tag warn">未保管</span>';
+    else tag='<span class="tag ok">保管済</span>';
+    const when=r&&r.at?new Date(r.at).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'';
+    return `<tr><td>${esc(a.label||(r&&r.label)||id)}</td><td class="n">${c}</td><td class="n">${r?r.count+'<br><span style="color:var(--sub);font-size:11px">'+when+'</span>':'-'}</td><td>${tag}</td>
+      <td>${r&&on()?`<button class="btn sm" data-rs="${id}">復元</button>`:''}</td></tr>`;}).join('')||'<tr><td colspan="5" style="color:var(--sub)">データがありません</td></tr>';
+  $('#tb').querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>restoreFromKinko([b.dataset.rs]));
+  const lost=lostIds();
+  $('#bRestoreAll').style.display=lost.length?'':'none';
+  $('#bSave').disabled=!on();$('#sLink').disabled=!on();
+  if(!on())setStatus('warn','⚙ 下の「金庫の設定」をしてください','設定すると、開くたびに全アプリのデータを自動で保管します。');
+  else if(lost.length)setStatus('ng',`⚠ ${lost.length}個のアプリのデータが消えているようです`,'消えているアプリは自動保管を止めています（金庫の中身は守られています）。「まとめて復元」で戻せます。');
+}
+
+async function backup(manual){
+  if(!on()||busy)return;busy=true;
+  try{
+    if(!await refresh())return;
+    setStatus('', '🔐 保管しています…');
+    let n=0;
+    const lost=lostIds();
+    let force=[];
+    if(manual&&lost.length&&confirm(`次のアプリは、金庫より件数がかなり少なくなっています：\n${lost.map(id=>appById(id).label).join('、')}\n\n自分で消した場合だけ「OK」（今の状態で金庫を上書き）。\n消えてしまった場合は「キャンセル」してください（金庫の中身は守られます）。`))force=lost;
+    for(const id of Object.keys(local)){
+      if(id==='kinko')continue;
+      const p=local[id],c=countOf(p),r=remote[id];
+      if(looksLost(id)&&!force.includes(id))continue;
+      const data=JSON.stringify(p);
+      if(r&&r.size===data.length&&r.count===c&&!manual)continue; // 変わっていなければ送らない
+      await api('put',{name:id,data,meta:{label:p.label,count:c}});n++;
+    }
+    cfg.last=Date.now();saveCfg();
+    await refresh();
+    const still=lostIds();
+    if(!still.length)setStatus('ok','✔ 全アプリのデータを金庫に保管しました',`最終保管：${new Date(cfg.last).toLocaleString('ja-JP')}（今回 ${n}アプリ分を更新）`);
+    if(manual)toast(still.length?'消えているアプリ以外を保管しました':'保管しました');
+  }catch(e){setStatus('ng','⚠ 保管できませんでした（'+e.message+'）');}
+  finally{busy=false;}
+}
+
+async function restoreFromKinko(ids){
+  const names=ids.map(id=>appById(id).label).join('、');
+  if(!confirm(`${names} のデータを金庫から戻します。\nこの端末にある同じアプリのデータは、金庫の内容で上書きされます。\n（戻す前に、使っているアプリは閉じてください）\n\nよろしいですか？`))return;
+  busy=true;let ok=0;
+  try{
+    for(const id of ids){
+      setStatus('','⤵ '+appById(id).label+' を戻しています…');
+      const j=await api('get',{name:id},'GET');if(!j.data)continue;
+      await restorePart(JSON.parse(j.data));ok++;
+    }
+    toast(`${ok}アプリ分を戻しました。各アプリを開き直してください`);
+  }catch(e){toast('戻せませんでした（'+e.message+'）');}
+  finally{busy=false;await refresh();if(!lostIds().length&&on())setStatus('ok','✔ 復元しました。各アプリを開き直してください');}
+}
+
+/* ===== 画面のボタン ===== */
+$('#bSave').onclick=()=>backup(true);
+$('#bReload').onclick=async()=>{await refresh();toast('更新しました');};
+$('#bRestoreAll').onclick=()=>restoreFromKinko(lostIds());
+$('#sUrl').value=cfg.url||'';$('#sKey').value=cfg.key||'';
+$('#sSave').onclick=async()=>{
+  const url=$('#sUrl').value.trim(),key=$('#sKey').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)){toast('URLは https://script.google.com/…/exec の形で入れてください');return;}
+  if(!key){toast('合言葉を入れてください');return;}
+  cfg={url,key};saveCfg();
+  try{await api('ping');toast('接続できました');await backup(false);}catch(e){toast('接続できませんでした（'+e.message+'）');}
+};
+$('#sLink').onclick=async()=>{
+  const u=location.origin+location.pathname+'#restore='+btoa(unescape(encodeURIComponent(JSON.stringify({u:cfg.url,k:cfg.key}))));
+  if(navigator.share){try{await navigator.share({title:'アプリ金庫 復元用リンク',text:'アプリ金庫の設定を戻すリンク（人に送らない）',url:u});return;}catch(_){}}
+  try{await navigator.clipboard.writeText(u);toast('コピーしました。LINEの自分宛てやメモに保存してください');}catch(_){prompt('このリンクを保存してください',u);}
+};
+$('#sScript').onclick=async()=>{
+  const code=$('#gas').textContent.trim();
+  try{await navigator.clipboard.writeText(code);toast('スクリプトをコピーしました');}
+  catch(_){const w=window.open('','_blank');if(w){w.document.write('<pre style="white-space:pre-wrap;font-size:12px">'+esc(code)+'</pre>');}else prompt('コピーしてください',code);}
+};
+$('#fSave').onclick=async()=>{
+  local=await collect();
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const b=new Blob([JSON.stringify({kinko:1,saved:d.toISOString(),parts:local})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`app-kinko_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.json`;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  toast('全アプリのデータをファイルに保存しました');
+};
+$('#fLoad').onclick=()=>$('#fFile').click();
+$('#fFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());if(!d.parts)throw new Error('アプリ金庫のファイルではありません');
+    const ids=Object.keys(d.parts).filter(id=>id!=='kinko');
+    if(!confirm(`${ids.map(id=>appById(id).label).join('、')}\nのデータをファイルから戻します。同じアプリのデータは上書きされます。よろしいですか？`))return;
+    for(const id of ids)await restorePart(d.parts[id]);
+    toast('戻しました。各アプリを開き直してください');await refresh();
+  }catch(err){toast('戻せませんでした（'+err.message+'）');}
+};
+
+/* ===== 起動 ===== */
+(async()=>{
+  const m=location.hash.match(/restore=([^&]+)/);
+  if(m){try{const o=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));if(o.u&&o.k){cfg={url:o.u,key:o.k};saveCfg();$('#sUrl').value=cfg.url;$('#sKey').value=cfg.key;toast('金庫の設定を戻しました');}}catch(_){}
+    history.replaceState(null,'',location.pathname);}
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(_){}
+  if(on())await backup(false);else await refresh();
+})();
+</script>
+<script type="text/plain" id="gas">
+/**
+ * アプリ金庫 保管用スクリプト（Google スプレッドシートの「拡張機能 → Apps Script」に貼り付け）
+ * 1. 下の KEY を好きな合言葉に変える（アプリ金庫の設定にも同じ合言葉を入れます）
+ * 2. デプロイ → 新しいデプロイ → 種類「ウェブアプリ」
+ *    実行するユーザー：自分　／　アクセスできるユーザー：全員
+ * 3. 表示された「ウェブアプリのURL」（…/exec）をアプリ金庫の設定に入れる
+ */
+const KEY = 'ここに合言葉';
+const FOLDER = 'アプリ金庫';   // スプレッドシートと同じ場所に作られます
+
+function doGet(e) { return handle_(e.parameter || {}); }
+function doPost(e) {
+  var p = {};
+  try { p = JSON.parse(e.postData.contents); } catch (err) {}
+  return handle_(p);
+}
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function handle_(p) {
+  if (!p.key || p.key !== KEY) return out_({ ok: false, error: '合言葉が違います' });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    switch (p.action) {
+      case 'ping':  return out_({ ok: true });
+      case 'index': return out_({ ok: true, index: readJson_('index.json') || {} });
+      case 'put':   put_(p.name, p.data, p.meta); return out_({ ok: true });
+      case 'get':   return out_({ ok: true, data: readText_(safe_(p.name) + (p.prev ? '.prev' : '') + '.json') });
+    }
+    return out_({ ok: false, error: 'unknown action' });
+  } catch (err) {
+    return out_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function safe_(n) { return String(n || '').replace(/[^a-zA-Z0-9_.-]/g, '_'); }
+function folder_() {
+  var ss = SpreadsheetApp.getActive();
+  var ps = DriveApp.getFileById(ss.getId()).getParents();
+  var base = ps.hasNext() ? ps.next() : DriveApp.getRootFolder();
+  var it = base.getFoldersByName(FOLDER);
+  return it.hasNext() ? it.next() : base.createFolder(FOLDER);
+}
+function file_(name) {
+  var it = folder_().getFilesByName(name);
+  return it.hasNext() ? it.next() : null;
+}
+function readText_(name) { var f = file_(name); return f ? f.getBlob().getDataAsString('UTF-8') : null; }
+function readJson_(name) { var t = readText_(name); return t ? JSON.parse(t) : null; }
+function writeText_(name, text) {
+  var f = file_(name);
+  if (f) f.setContent(text); else folder_().createFile(name, text, MimeType.PLAIN_TEXT);
+}
+function put_(name, data, meta) {
+  var n = safe_(name);
+  // 前回分を1世代残す
+  var cur = readText_(n + '.json');
+  if (cur) writeText_(n + '.prev.json', cur);
+  writeText_(n + '.json', data);
+  var idx = readJson_('index.json') || {};
+  if (idx[n]) idx[n].prev = { at: idx[n].at, count: idx[n].count };
+  idx[n] = Object.assign({}, idx[n] || {}, meta || {}, { at: Date.now(), size: data.length });
+  writeText_('index.json', JSON.stringify(idx));
+  writeSheet_(idx);
+}
+function writeSheet_(idx) {
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName('保管一覧') || ss.insertSheet('保管一覧');
+  var rows = [['アプリ', '件数', '最終保管', '大きさ(KB)', '前回の件数', '前回の保管']];
+  Object.keys(idx).sort().forEach(function (k) {
+    var m = idx[k];
+    rows.push([m.label || k, m.count || 0, m.at ? new Date(m.at) : '', Math.round((m.size || 0) / 1024),
+      m.prev ? m.prev.count : '', m.prev && m.prev.at ? new Date(m.prev.at) : '']);
+  });
+  sh.clear();
+  sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#fde9c9');
+}
+</script>
+</body>
+</html>
