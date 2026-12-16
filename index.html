@@ -805,6 +805,10 @@ nav button.on{color:var(--main);font-weight:bold}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:999px;
   font-size:14px;z-index:2000;opacity:0;transition:.25s;pointer-events:none;max-width:90%}
 .toast.on{opacity:.92}
+.restorebar{position:absolute;top:8px;left:56px;right:10px;z-index:820;background:#fff8e6;border:1px solid #f0c36d;border-radius:10px;
+  padding:9px 11px;font-size:13px;line-height:1.6;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none}
+.restorebar.on{display:block}
+.restorebar .acts{margin-top:6px}
 .pickhint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:800;background:#fff;border-radius:999px;padding:7px 14px;
   font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;white-space:nowrap}
 .pickhint.on{display:block}
@@ -856,6 +860,7 @@ nav button.on{color:var(--main);font-weight:bold}
   <div class="view on" id="v-map">
     <div class="mapwrap">
       <div id="map"></div>
+      <div class="restorebar" id="restorebar"></div>
       <div class="legend" id="legend"></div>
       <div class="bgpanel" id="bgpanel"></div>
       <div class="pickhint" id="pickhint">地図をタップして場所を指定 <button class="btn sm" id="pickCancel">やめる</button></div>
@@ -936,6 +941,20 @@ nav button.on{color:var(--main);font-weight:bold}
   <!-- 設定・出力 -->
   <div class="view" id="v-set">
     <div class="settings">
+      <section id="protectSec">
+        <h3>🛡 データの保護</h3>
+        <p>スマホのChromeは、空き容量が少ない時などに、しばらく開いていないサイトの保存データを自動で消すことがあります。次の3つで守れます。</p>
+        <div id="pInfo" style="font-size:14px;line-height:1.9;margin-bottom:8px"></div>
+        <div class="acts">
+          <button class="btn main" id="pPersist">🔒 消されないように設定</button>
+          <button class="btn" id="pLink">🔗 復元用リンクを作る</button>
+        </div>
+        <ol style="margin-top:10px">
+          <li><b>消されないように設定</b>：押すとChromeに「このアプリのデータは消さないで」と頼みます。ホーム画面に「アプリをインストール」で入れてあると認められやすくなります。</li>
+          <li><b>同期（下の☁）</b>：データと写真がGoogleドライブに残るので、スマホから消えても自動で戻ります。</li>
+          <li><b>復元用リンク</b>：同期の設定ごと消えた時用です。LINEの自分宛てやメモに保存しておけば、リンクを開くだけで全部戻ります（合言葉入りなので他の人には送らないでください）。</li>
+        </ol>
+      </section>
       <section>
         <h3>☁ PC・スマホの同期（Googleスプレッドシート）</h3>
         <p>同じURLと合言葉を入れた端末どうしで、登録データ・ジャンル・写真が自動で同じになります。スプレッドシートには「オススメ一覧」シートも作られ、PCで一覧として見られます。</p>
@@ -1105,21 +1124,70 @@ async function doSync(manual){
       if(remote.has(id))continue;const v=await phGetLocal(id);if(v){try{await api('putPhoto',{id,data:v});}catch(_){}}
     }
     syncCfg.last=Date.now();saveCfg();setSyncSt('☁ 同期済');syncErrShown=false;
+    setTimeout(()=>{renderRestoreBar();renderProtect();},0);
     if(manual)toast('同期しました');
     if(changed&&!$('#v-edit').classList.contains('on')){gDraft=genres.map(g=>({...g}));renderGenreEdit();renderChips();refresh();}
     renderSyncInfo();
     return true;
   }catch(e){
-    setSyncSt('⚠ 未同期');
+    setSyncSt('⚠ 未同期');setTimeout(()=>{if(!spots.length){const el=$('#restorebar');el.innerHTML='⚠ Googleに接続できませんでした。電波を確認して、画面上の「⚠ 未同期」を押すと再試行します。';el.classList.add('on');}},0);
     if(manual||!syncErrShown){toast('同期できませんでした（'+(e.message||'通信エラー')+'）');syncErrShown=true;}
     return false;
   }finally{syncing=false;if(syncAgain){syncAgain=false;scheduleSync();}}
+}
+/* ========== データの保護 ========== */
+let persisted=null;
+async function checkPersist(ask){
+  if(!(navigator.storage&&navigator.storage.persisted)){persisted=null;return null;}
+  try{persisted=await navigator.storage.persisted();
+    if(!persisted&&ask&&navigator.storage.persist)persisted=await navigator.storage.persist();}catch(_){}
+  return persisted;
+}
+const fmtDate=t=>t?new Date(+t).toLocaleDateString('ja-JP'):'なし';
+function lastBackup(){try{return +localStorage.getItem('select-kun-lastBackup')||0;}catch(_){return 0;}}
+function renderProtect(){
+  if(!$('#pInfo'))return;
+  const ok='<span style="color:#2b8a3e;font-weight:bold">✔</span>',ng='<span style="color:#c92a2a;font-weight:bold">✖</span>';
+  const lines=[
+    `${persisted?ok:ng} 消されないように設定：${persisted===null?'この端末では未対応':persisted?'済み':'まだ（下のボタンを押してください）'}`,
+    `${syncOn()?ok:ng} Googleへの同期：${syncOn()?'オン（最終 '+(syncCfg.last?new Date(syncCfg.last).toLocaleString('ja-JP'):'未')+'）':'オフ'}`,
+    `${lastBackup()?ok:'・'} バックアップファイル：${fmtDate(lastBackup())}`,
+    `　登録件数：${spots.length}件`,
+  ];
+  $('#pInfo').innerHTML=lines.join('<br>');
+  $('#pPersist').style.display=persisted?'none':'';
+  $('#pLink').disabled=!syncOn();
+  $('#pLink').title=syncOn()?'':'先に下の同期を設定してください';
+}
+function restoreLink(){
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify({u:syncCfg.url,k:syncCfg.key}))));
+  return location.origin+location.pathname+'#restore='+b;
+}
+function readRestoreHash(){
+  const m=location.hash.match(/restore=([^&]+)/);if(!m)return false;
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+    if(o.u&&o.k){syncCfg={url:o.u,key:o.k};saveCfg();}}catch(_){}
+  history.replaceState(null,'',location.pathname);
+  return syncOn();
+}
+function renderRestoreBar(){
+  const el=$('#restorebar');if(!el)return;
+  if(spots.length){el.classList.remove('on');return;}
+  if(syncOn()&&(syncing||!syncCfg.last)){el.innerHTML='☁ Googleからデータを読み込んでいます…';el.classList.add('on');return;}
+  if(syncOn()){el.classList.remove('on');return;}
+  el.innerHTML=`<b>登録データがありません。</b><br>前に使っていたデータが消えた場合は、保存しておいた<b>復元用リンク</b>を開くか、同期のURLと合言葉を入れ直すと元に戻ります。
+    <div class="acts"><button class="btn sm main" id="rbGo">同期を設定する</button><button class="btn sm" id="rbLoad">バックアップから読込</button><button class="btn sm" id="rbClose">閉じる</button></div>`;
+  el.classList.add('on');
+  $('#rbGo').onclick=()=>{go('set');setTimeout(()=>$('#sUrl').scrollIntoView({block:'center'}),100);};
+  $('#rbLoad').onclick=()=>$('#b-file').click();
+  $('#rbClose').onclick=()=>el.classList.remove('on');
 }
 function renderSyncInfo(){
   if(!$('#sInfo'))return;
   $('#sUrl').value=syncCfg.url||'';$('#sKey').value=syncCfg.key||'';
   $('#sInfo').textContent=syncOn()?(syncCfg.last?'最終同期：'+new Date(syncCfg.last).toLocaleString('ja-JP'):'まだ同期していません'):'同期はオフです（この端末だけに保存）';
   $('#sNow').disabled=!syncOn();$('#sOff').style.display=syncOn()?'':'none';
+  renderProtect();
 }
 
 /* ========== 状態 ========== */
@@ -1631,7 +1699,8 @@ $('#g-save').onclick=async()=>{
 $('#b-save').onclick=async()=>{
   const out=[];for(const x of spots){const ph=[];for(const id of (x.photos||[])){const v=await phGet(id);if(v)ph.push(v);}out.push({...x,photos:ph});}
   download(`select-kun_backup_${stamp()}.json`,JSON.stringify({app:'select-kun',ver:1,saved:new Date().toISOString(),genres,spots:out}),'application/json');
-  toast('バックアップを保存しました');
+  try{localStorage.setItem('select-kun-lastBackup',String(Date.now()));}catch(_){}
+  toast('バックアップを保存しました');renderProtect();
 };
 $('#b-load').onclick=()=>$('#b-file').click();
 $('#b-file').onchange=async e=>{
@@ -1652,7 +1721,7 @@ $('#b-file').onchange=async e=>{
 };
 
 /* ========== 共通 ========== */
-function refresh(){renderList();renderMap();renderLegend();if($('#v-set').classList.contains('on'))updateScope();}
+function refresh(){renderList();renderMap();renderLegend();renderRestoreBar();if($('#v-set').classList.contains('on'))updateScope();}
 ['#q','#fVis','#sort','#fPref'].forEach(s=>$(s).addEventListener('input',()=>{
   if(s==='#sort'&&$('#sort').value==='dist'&&!me)locate(false).then(refresh);refresh();}));
 
@@ -1672,7 +1741,7 @@ function refresh(){renderList();renderMap();renderLegend();if($('#v-set').classL
   renderChips();
   if(window.L)initMap();else toast('地図の読み込みに失敗しました（電波を確認）');
   refresh();
-  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  await checkPersist(true);
   locate(false);
   // 同期の設定画面
   renderSyncInfo();setSyncSt(syncCfg.last?'☁ 同期済':'☁');
@@ -1704,7 +1773,26 @@ function refresh(){renderList();renderMap();renderLegend();if($('#v-set').classL
     $('#gCopy').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('コピーしました');}catch(_){$('#gasTxt').select();toast('選択しました。長押しでコピーしてください');}};
   };
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleSync();});
-  if(syncOn())doSync();
+  $('#pPersist').onclick=async()=>{
+    const r=await checkPersist(true);renderProtect();
+    toast(r?'消されないように設定しました':'Chromeに断られました。ホーム画面に「アプリをインストール」で入れてから、もう一度押してください');
+  };
+  $('#pLink').onclick=async()=>{
+    if(!syncOn()){toast('先に下の「PC・スマホの同期」を設定してください');return;}
+    const url=restoreLink();
+    if(navigator.share){try{await navigator.share({title:'セレクト君 復元用リンク',text:'セレクト君のデータを戻す時に開くリンク（他の人には送らない）',url});return;}catch(_){}}
+    try{await navigator.clipboard.writeText(url);toast('リンクをコピーしました。LINEの自分宛てやメモに貼って保存してください');}
+    catch(_){prompt('このリンクをコピーして保存してください',url);}
+  };
+  const restored=readRestoreHash();
+  if(restored){toast('復元用リンクから同期の設定を戻しました。データを読み込みます');renderSyncInfo();}
+  renderProtect();renderRestoreBar();
+  // 同期もバックアップも無い時は、週1回までお知らせ
+  try{const k='select-kun-remind',t=+localStorage.getItem(k)||0;
+    if(spots.length&&!syncOn()&&Date.now()-lastBackup()>14*864e5&&Date.now()-t>7*864e5){
+      localStorage.setItem(k,String(Date.now()));
+      setTimeout(()=>toast('データを守るため「出力・設定」で同期かバックアップをおすすめします'),2500);}}catch(_){}
+  if(syncOn())doSync().then(()=>{renderRestoreBar();renderProtect();});
   if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(_){}}
 })();
 </script>

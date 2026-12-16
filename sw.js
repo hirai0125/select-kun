@@ -1,5 +1,5 @@
 // セレクト君：オフラインでも開けるようにするためのキャッシュ
-const CACHE = "select-kun-v4";
+const CACHE = "select-kun-v5";
 const TILES = "select-kun-tiles";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {}))))); self.skipWaiting(); });
