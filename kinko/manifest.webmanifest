@@ -1,9 +1,12 @@
 {
   "name": "アプリ金庫",
   "short_name": "アプリ金庫",
+  "id": "./",
+  "description": "hirai0125のアプリ全部のデータをまとめてGoogleドライブに保管・復元",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f7f4ec",
   "theme_color": "#8a5a00",
   "lang": "ja",

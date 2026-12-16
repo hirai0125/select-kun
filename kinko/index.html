@@ -7,6 +7,8 @@
 <title>アプリ金庫</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#f7f4ec;--ink:#24211c;--sub:#6e675c;--line:#e4ddcc;--main:#8a5a00;--ok:#2b8a3e;--ng:#c92a2a;--warn:#e67700}
 *{box-sizing:border-box}
@@ -45,6 +47,11 @@ ol{margin:6px 0 0;padding-left:20px;font-size:13px}
   <p>hirai0125 のアプリ全部のデータを、まとめてGoogleドライブに保管・復元します</p>
 </header>
 <main>
+  <section id="installSec" style="display:none;background:#fff8e6;border-color:#f0c36d">
+    <h2>📲 アプリとして入れる</h2>
+    <p class="s">ホーム画面にアイコンができ、アプリと同じように開けます。</p>
+    <div class="acts"><button class="btn main" id="bInstall">ホーム画面に入れる</button></div>
+  </section>
   <section>
     <div class="status" id="st">確認中…</div>
     <div class="acts">
@@ -350,6 +357,18 @@ $('#fFile').onchange=async e=>{
     toast('戻しました。各アプリを開き直してください');await refresh();
   }catch(err){toast('戻せませんでした（'+err.message+'）');}
 };
+
+/* ===== アプリとして入れる ===== */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#installSec').style.display='';});
+window.addEventListener('appinstalled',()=>{$('#installSec').style.display='none';toast('ホーム画面に入れました');});
+$('#bInstall').onclick=async()=>{
+  if(!installEvt){toast('Chromeのメニュー（︙）から「アプリをインストール」を選んでください');return;}
+  installEvt.prompt();try{await installEvt.userChoice;}catch(_){}installEvt=null;$('#installSec').style.display='none';
+};
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+}
 
 /* ===== 起動 ===== */
 (async()=>{
